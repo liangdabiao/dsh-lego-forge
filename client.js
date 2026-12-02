@@ -392,7 +392,7 @@ function StudioPanel() {
           h('button', { style: { ...st.miniBtn, color: '#c5221f' }, onClick: deleteSet }, '删除')),
         // 标签条
         h('div', { key: 'tabs', style: { display: 'flex', gap: 2, padding: '6px 14px 0', background: '#fff', borderBottom: '1px solid #e8eaed' } },
-          [['model', '3D 模型'], ['timeline', '时间线'], ['images', `审查图${detail?.images?.length ? ` ${detail.images.length}` : ''}`], ['report', '报告'], ['bom', 'BOM'], ['notes', `批注${pendingCount ? ` ⓘ${pendingCount}` : ''}`]].map(([k, label]) =>
+          [['model', '3D 模型'], ['play', '动手拼搭'], ['timeline', '时间线'], ['images', `审查图${detail?.images?.length ? ` ${detail.images.length}` : ''}`], ['report', '报告'], ['bom', 'BOM'], ['notes', `批注${pendingCount ? ` ⓘ${pendingCount}` : ''}`]].map(([k, label]) =>
             h('div', {
               key: k, onClick: () => setTab(k),
               style: { padding: '7px 12px', fontSize: 12, fontWeight: 600, cursor: 'pointer', color: tab === k ? '#e8734a' : '#5f6368', borderBottom: tab === k ? '2px solid #e8734a' : '2px solid transparent' },
@@ -404,6 +404,7 @@ function StudioPanel() {
             frameSrc, versions, activeV, ver, setVer, vox, setVox, hasVox, hasModel, name,
             selection, view, sending, sent, onSend: sendAnnotation, iframeRef, latest,
           })
+            : tab === 'play' ? h(PlayTab, { name, activeV, hasModel, versions, ver, setVer, latest })
             : tab === 'timeline' ? h('div', { style: { ...st.pane, overflowY: 'auto' } },
               h(Timeline, { detail, onJump: (v) => { setVer(v); setVox(false); setTab('model') } }),
               h('div', { style: { marginTop: 14 } }, h(VersionCompare, { detail, name })))
@@ -446,6 +447,34 @@ function ModelTab({ frameSrc, versions, activeV, ver, setVer, vox, setVox, hasVo
         ? '正在准备 3D 视图…'
         : `「${name}」在面板里只建了脚手架（brief.md + build.mjs）。在对话里说「build 一下 ${name}」，第一次构建完成后这里会自动出现 3D 模型、版本选择与批注工具。`)),
     hasModel ? h(AnnotateBar, { selection, view, onSend: onSend, sending, sent }) : null)
+}
+
+function PlayTab({ name, activeV, hasModel, versions, ver, setVer, latest }) {
+  const playSrc = name && hasModel
+    ? `${BASE}/builder.html?set=${encodeURIComponent(name)}&v=${activeV}&embed=1`
+    : null
+  return h('div', { style: { flex: 1, minHeight: 0, display: 'flex', flexDirection: 'column' } },
+    h('div', { style: { display: 'flex', gap: 8, alignItems: 'center', padding: '6px 10px', background: '#fff', borderBottom: '1px solid #e8eaed', flexWrap: 'wrap' } },
+      h('span', { style: { fontSize: 11, color: '#5f6368' } }, '版本'),
+      h('select', {
+        value: ver ?? '', disabled: !versions.length,
+        onChange: (e) => setVer(e.target.value ? Number(e.target.value) : null),
+        style: { ...st.input, padding: '3px 8px', fontSize: 12, opacity: versions.length ? 1 : .5 },
+      },
+        h('option', { value: '' }, latest ? `最新 v${latest}` : '（还没有构建）'),
+        [...versions].reverse().map((v) => h('option', { key: v.v, value: v.v }, `v${v.v} · ${v.parts ?? '?'} 件 · ${v.ok ? 'PASS' : 'FAIL'}`))),
+      hasModel ? h('span', { style: { fontSize: 11, color: '#9aa0a6' } }, '拖起底部零件吸附到高亮位，或点选后按 E / 点击目标位') : null,
+      playSrc ? h('a', {
+        href: playSrc, target: '_blank', rel: 'noreferrer',
+        style: { ...st.miniBtn, marginLeft: 'auto', textDecoration: 'none' },
+        title: '在新标签页全屏打开拼搭器',
+      }, '↗ 全屏拼搭') : null),
+    playSrc ? h('iframe', {
+      key: playSrc, src: playSrc,
+      style: { flex: 1, width: '100%', border: 0, background: '#f2f0ea' },
+    }) : h('div', { style: { ...st.empty, padding: 32, textAlign: 'center', margin: 'auto', maxWidth: 460 } },
+      h('div', { style: { fontSize: 13, fontWeight: 700, color: '#5f6368', marginBottom: 8 } }, '还没有可拼搭的模型'),
+      h('div', null, `请先在对话里让 agent 构建「${name}」，构建完成后就可以在这里一步步把模型亲手拼出来。`)))
 }
 
 function ImagesTab({ detail, name, onZoom, frameSrc, iframeRef, capturing, onCapture, hasModel }) {
